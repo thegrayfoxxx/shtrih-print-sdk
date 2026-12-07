@@ -77,9 +77,10 @@ with ScaleClient(UdpConfig(host="127.0.0.1")) as scale:
 
 ## Документация и совместимость
 
-Полный справочник API, руководства и матрицы покрытия входят в исходный
-архив SDK в каталоге `docs/`. Архив находится в разделе **Download files**
-этого выпуска на PyPI.
+- [Исходный код SDK на GitHub](https://github.com/thegrayfoxxx/shtrih-print-sdk)
+- [Справочник API](https://github.com/thegrayfoxxx/shtrih-print-sdk/blob/main/docs/api.md)
+
+Полная документация также входит в исходный архив SDK в каталоге `docs/`.
 
 Реализованы 142 уникальных кода прямого протокола 1.6. Интеграционные прогоны
 выполнены с эмулятором по UDP и виртуальному RS‑232C, а также через
