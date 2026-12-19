@@ -127,3 +127,18 @@ class ClientProtocolTests(unittest.TestCase):
         self.assertEqual(
             result.entries[0].status, CatalogEntryStatus.VERIFICATION_FAILED
         )
+
+    def test_batch_acknowledgment_only_continues_to_next_block(self) -> None:
+        records = [
+            ExtendedPlu(number=number, item_code=number, name="Я", price_minor=100)
+            for number in range(1, 8)
+        ]
+        self.socket.recv.return_value = b"\x02\x04\x55\x00\x00\x00"
+        result = self.client.upload_catalog_blocks(records, verify=False)
+        self.assertEqual(
+            [entry.status for entry in result.entries],
+            [CatalogEntryStatus.ACKNOWLEDGED] * 7,
+        )
+        self.assertEqual(
+            [call.args[0][2] for call in self.socket.send.call_args_list], [0x55, 0x55]
+        )

@@ -1,6 +1,6 @@
 [project]
 name = "shtrih-print-sdk"
-version = "1.0.0"
+version = "1.1.0"
 description = "Typed Python SDK for ШТРИХ-ПРИНТ label-printing scales"
 readme = "README.pypi.md"
 license = "MIT"

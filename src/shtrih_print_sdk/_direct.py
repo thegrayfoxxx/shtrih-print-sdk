@@ -291,8 +291,12 @@ class DirectBackend:
             modifying=True,
         )
 
-    def upload_messages(self, lines: Iterable[MessageLine]) -> MessageUploadResult:
-        return upload_messages(lines, self._write_message_block, self.read_message_line)
+    def upload_messages(
+        self, lines: Iterable[MessageLine], *, verify: bool = True
+    ) -> MessageUploadResult:
+        return upload_messages(
+            lines, self._write_message_block, self.read_message_line if verify else None
+        )
 
     def _write_message_block(self, chunk: list[EncodedMessage]) -> None:
         payload = b"".join(record.address + record.data for record in chunk)
@@ -321,7 +325,7 @@ class DirectBackend:
         )
 
     def upload_catalog(
-        self, records: Iterable[BasicPlu | ExtendedPlu]
+        self, records: Iterable[BasicPlu | ExtendedPlu], *, verify: bool = True
     ) -> CatalogUploadResult:
         """Write and read back distinct PLUs in input order.
 
@@ -331,5 +335,5 @@ class DirectBackend:
         Basic records are written via 50h and can reset extended-only fields.
         """
         return upload_catalog(
-            self._session, self._admin_password, prepare_catalog(records)
+            self._session, self._admin_password, prepare_catalog(records), verify=verify
         )

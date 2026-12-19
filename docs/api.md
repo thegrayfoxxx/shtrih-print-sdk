@@ -92,10 +92,10 @@
 | `read_message_line_count() → int` | Число строк на сообщение. |
 | `read_name_line_count() → int`; `write_name_line_count(count) → None` | Число строк названия товара (`0–2`). |
 | `write_db_structure(structure) → None` | Выбрать раскладку `0–5`; требуется пустая база. Очистка данных и итогов не запускается этим методом. |
-| `upload_catalog(records) → CatalogUploadResult` | Записать `Iterable[BasicPlu \| ExtendedPlu]` и сверить записи. Прямой транспорт использует блоки до шести расширенных ПЛУ, драйвер — запись по одному. |
-| `upload_catalog_blocks(records) → CatalogUploadResult` | Тот же контракт результатов для `Iterable[ExtendedPlu]` с использованием штатных блоков и в драйвере. |
+| `upload_catalog(records, *, verify=True) → CatalogUploadResult` | Записать `Iterable[BasicPlu \| ExtendedPlu]`. Прямой транспорт использует блоки до шести расширенных ПЛУ, драйвер — запись по одному. При `verify=False` принятые записи получают статус `ACKNOWLEDGED` без контрольного чтения. |
+| `upload_catalog_blocks(records, *, verify=True) → CatalogUploadResult` | Тот же контракт результатов для `Iterable[ExtendedPlu]` с использованием штатных блоков и в драйвере. |
 | `read_message_line(message_number, line_number) → MessageLine`; `write_message_line(line) → None` | Читать и писать отдельную строку. Нумерация с 1, фактические границы задаёт раскладка. |
-| `upload_messages(lines) → MessageUploadResult` | Записать `Iterable[MessageLine]` блоками до восьми строк и сверить записанное. |
+| `upload_messages(lines, *, verify=True) → MessageUploadResult` | Записать `Iterable[MessageLine]` блоками до восьми строк. При `verify=False` принятые строки получают статус `ACKNOWLEDGED` без контрольного чтения. |
 | `enable_broadcast() → None`; `finish_broadcast() → BroadcastCounts` | Включить и завершить приём широковещательных команд на одних весах. Только Ethernet. Для загрузки вместе с проверкой готовности и очисткой режима используйте функцию ниже. |
 
 `upload_catalog_broadcast(network, targets, records, *, local_host="0.0.0.0",

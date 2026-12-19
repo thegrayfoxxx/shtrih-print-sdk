@@ -387,8 +387,12 @@ class DriverBackend:
         self.open()
         self._call("write_message_line", modifying=True, line=asdict(line))
 
-    def upload_messages(self, lines: Iterable[MessageLine]) -> MessageUploadResult:
-        return upload_messages(lines, self._write_message_block, self.read_message_line)
+    def upload_messages(
+        self, lines: Iterable[MessageLine], *, verify: bool = True
+    ) -> MessageUploadResult:
+        return upload_messages(
+            lines, self._write_message_block, self.read_message_line if verify else None
+        )
 
     def _write_message_block(self, chunk: list[EncodedMessage]) -> None:
         self.open()
@@ -413,7 +417,7 @@ class DriverBackend:
         self._call(operation, modifying=True, record=asdict(plu))
 
     def upload_catalog(
-        self, records: Iterable[BasicPlu | ExtendedPlu]
+        self, records: Iterable[BasicPlu | ExtendedPlu], *, verify: bool = True
     ) -> CatalogUploadResult:
         entries = list(records)
         for record in entries:
@@ -423,11 +427,15 @@ class DriverBackend:
         if len({record.number for record in prepared}) != len(prepared):
             raise ValueError("catalog contains duplicate PLU numbers")
         results: list[CatalogEntryResult] = []
+        success = (
+            CatalogEntryStatus.VERIFIED if verify else CatalogEntryStatus.ACKNOWLEDGED
+        )
         for plu, encoded in zip(entries, prepared, strict=True):
             decode = decode_extended if encoded.extended else decode_basic
-            result = self._upload_entry(plu, decode(encoded.number, encoded.data))
+            expected = decode(encoded.number, encoded.data) if verify else None
+            result = self._upload_entry(plu, expected)
             results.append(result)
-            if result.status is not CatalogEntryStatus.VERIFIED:
+            if result.status is not success:
                 results.extend(
                     CatalogEntryResult(item.number, CatalogEntryStatus.NOT_SENT)
                     for item in entries[len(results) :]
@@ -436,7 +444,7 @@ class DriverBackend:
         return CatalogUploadResult(tuple(results))
 
     def _upload_entry(
-        self, plu: BasicPlu | ExtendedPlu, expected: BasicPlu | ExtendedPlu
+        self, plu: BasicPlu | ExtendedPlu, expected: BasicPlu | ExtendedPlu | None
     ) -> CatalogEntryResult:
         try:
             self._write_plu(plu)
@@ -446,14 +454,21 @@ class DriverBackend:
             return CatalogEntryResult(plu.number, CatalogEntryStatus.REJECTED, exc)
         except (DriverError, ResponseTimeoutError) as exc:
             return CatalogEntryResult(plu.number, CatalogEntryStatus.NOT_SENT, exc)
+        if expected is None:
+            return CatalogEntryResult(plu.number, CatalogEntryStatus.ACKNOWLEDGED)
         return self._verify_entry(expected)
 
-    def upload_catalog_blocks(self, entries: list[ExtendedPlu]) -> CatalogUploadResult:
+    def upload_catalog_blocks(
+        self, entries: list[ExtendedPlu], *, verify: bool = True
+    ) -> CatalogUploadResult:
         for record in entries:
             _check_expiry_date(record)
         prepared = prepare_catalog(entries)
         by_number = {record.number: record for record in entries}
         results: list[CatalogEntryResult] = []
+        success = (
+            CatalogEntryStatus.VERIFIED if verify else CatalogEntryStatus.ACKNOWLEDGED
+        )
         for chunk in catalog_chunks(prepared):
             records = [by_number[record.number] for record in chunk]
             remaining: list[CatalogEntryResult] = []
@@ -509,15 +524,19 @@ class DriverBackend:
                         CatalogEntryResult(record.number, CatalogEntryStatus.SKIPPED)
                         for record in records[failed_at + 1 :]
                     )
-            verified = [
-                self._verify_entry(decode_extended(record.number, record.data))
-                for record in chunk[:accepted]
-            ]
-            results.extend(verified)
+            if verify:
+                written = [
+                    self._verify_entry(decode_extended(record.number, record.data))
+                    for record in chunk[:accepted]
+                ]
+            else:
+                written = [
+                    CatalogEntryResult(record.number, CatalogEntryStatus.ACKNOWLEDGED)
+                    for record in chunk[:accepted]
+                ]
+            results.extend(written)
             results.extend(remaining)
-            if remaining or any(
-                result.status is not CatalogEntryStatus.VERIFIED for result in verified
-            ):
+            if remaining or any(result.status is not success for result in written):
                 results.extend(
                     CatalogEntryResult(record.number, CatalogEntryStatus.NOT_SENT)
                     for record in entries[len(results) :]

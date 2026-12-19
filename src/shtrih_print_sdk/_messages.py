@@ -64,19 +64,22 @@ def decode_message(message_number: int, line_number: int, data: bytes) -> Messag
 def upload_messages(
     lines: Iterable[MessageLine],
     write_block: Callable[[list[EncodedMessage]], None],
-    read_line: Callable[[int, int], MessageLine],
+    read_line: Callable[[int, int], MessageLine] | None,
 ) -> MessageUploadResult:
     records = [encode_message(line) for line in lines]
     if len({record.address for record in records}) != len(records):
         raise ValueError("duplicate message and line number")
     results: list[MessageLineResult] = []
+    success = (
+        CatalogEntryStatus.VERIFIED
+        if read_line is not None
+        else CatalogEntryStatus.ACKNOWLEDGED
+    )
     for offset in range(0, len(records), MESSAGE_BLOCK_SIZE):
         chunk = records[offset : offset + MESSAGE_BLOCK_SIZE]
         batch_results = _upload_block(chunk, write_block, read_line)
         results.extend(batch_results)
-        if any(
-            result.status is not CatalogEntryStatus.VERIFIED for result in batch_results
-        ):
+        if any(result.status is not success for result in batch_results):
             results.extend(_mark(records[len(results) :], CatalogEntryStatus.NOT_SENT))
             break
     return MessageUploadResult(tuple(results))
@@ -85,7 +88,7 @@ def upload_messages(
 def _upload_block(
     chunk: list[EncodedMessage],
     write_block: Callable[[list[EncodedMessage]], None],
-    read_line: Callable[[int, int], MessageLine],
+    read_line: Callable[[int, int], MessageLine] | None,
 ) -> list[MessageLineResult]:
     try:
         write_block(chunk)
@@ -110,8 +113,10 @@ def _upload_block(
 
 
 def _verify(
-    records: list[EncodedMessage], read_line: Callable[[int, int], MessageLine]
+    records: list[EncodedMessage], read_line: Callable[[int, int], MessageLine] | None
 ) -> list[MessageLineResult]:
+    if read_line is None:
+        return _mark(records, CatalogEntryStatus.ACKNOWLEDGED)
     results = []
     for index, record in enumerate(records):
         line = record.line

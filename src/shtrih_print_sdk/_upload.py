@@ -39,16 +39,19 @@ def chunk_request(chunk: tuple[EncodedPlu, ...], password: bytes) -> tuple[int, 
 
 
 def upload_catalog(
-    session: DirectSession, password: bytes, records: list[EncodedPlu]
+    session: DirectSession,
+    password: bytes,
+    records: list[EncodedPlu],
+    *,
+    verify: bool = True,
 ) -> CatalogUploadResult:
     """Execute prevalidated writes and stop on the first unsuccessful batch."""
     results: list[CatalogEntryResult] = []
+    success = CatalogEntryStatus.VERIFIED if verify else CatalogEntryStatus.ACKNOWLEDGED
     for chunk in catalog_chunks(records):
-        chunk_results = _upload_chunk(session, password, chunk)
+        chunk_results = _upload_chunk(session, password, chunk, verify=verify)
         results.extend(chunk_results)
-        if any(
-            entry.status is not CatalogEntryStatus.VERIFIED for entry in chunk_results
-        ):
+        if any(entry.status is not success for entry in chunk_results):
             results.extend(
                 CatalogEntryResult(record.number, CatalogEntryStatus.NOT_SENT)
                 for record in records[len(results) :]
@@ -58,7 +61,11 @@ def upload_catalog(
 
 
 def _upload_chunk(
-    session: DirectSession, password: bytes, chunk: tuple[EncodedPlu, ...]
+    session: DirectSession,
+    password: bytes,
+    chunk: tuple[EncodedPlu, ...],
+    *,
+    verify: bool,
 ) -> list[CatalogEntryResult]:
     operation = "upload_catalog"
     first = chunk[0]
@@ -99,7 +106,10 @@ def _upload_chunk(
             )
         )
         remaining.extend(_mark(chunk[failed_at + 1 :], CatalogEntryStatus.SKIPPED))
-    return verify_records(session, password, chunk[:accepted]) + remaining
+    accepted_records = chunk[:accepted]
+    if verify:
+        return verify_records(session, password, accepted_records) + remaining
+    return _mark(accepted_records, CatalogEntryStatus.ACKNOWLEDGED) + remaining
 
 
 def verify_records(

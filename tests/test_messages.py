@@ -41,3 +41,18 @@ class MessageProtocolTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 self.client.upload_messages([first, invalid])
         self.socket.send.assert_not_called()
+
+    def test_batch_acknowledgment_only_continues_to_next_block(self) -> None:
+        lines = [
+            MessageLine(message_number=1, line_number=number, text="Я")
+            for number in range(1, 10)
+        ]
+        self.socket.recv.return_value = b"\x02\x05\x59\x00\x00\x00\x00"
+        result = self.client.upload_messages(lines, verify=False)
+        self.assertEqual(
+            [entry.status for entry in result.entries],
+            [CatalogEntryStatus.ACKNOWLEDGED] * 9,
+        )
+        self.assertEqual(
+            [call.args[0][2] for call in self.socket.send.call_args_list], [0x59, 0x59]
+        )

@@ -87,7 +87,7 @@ status, error)`. `MessageUploadResult.entries` — кортеж
 | `CatalogEntryStatus` | Что известно |
 |---|---|
 | `VERIFIED` (`verified`) | Данные прочитаны обратно и совпали. |
-| `ACKNOWLEDGED` (`acknowledged`) | Весы подтвердили запись, но проверочное чтение не установило совпадение. |
+| `ACKNOWLEDGED` (`acknowledged`) | Весы подтвердили запись. Контрольное чтение отключено (`verify=False`) либо не удалось; во втором случае `error` содержит причину. |
 | `VERIFICATION_FAILED` (`verification_failed`) | Результат проверки отрицательный: ответ не совпал либо весы отвергли проверочное чтение. |
 | `REJECTED` (`rejected`) | Весы отвергли запись. |
 | `UNKNOWN` (`unknown`) | Не удалось установить, выполнена ли запись. |

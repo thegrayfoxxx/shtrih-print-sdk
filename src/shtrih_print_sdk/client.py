@@ -622,24 +622,24 @@ class ScaleClient:
             self._backend.catalog_admin.write_db_structure(structure)
 
     def upload_catalog_blocks(
-        self, records: Iterable[ExtendedPlu]
+        self, records: Iterable[ExtendedPlu], *, verify: bool = True
     ) -> CatalogUploadResult:
-        """Upload extended PLUs in native blocks, then verify the accepted records."""
+        """Upload extended PLUs in native blocks; read them back by default."""
         entries = list(records)
         if any(not isinstance(record, ExtendedPlu) for record in entries):
             raise TypeError("upload_catalog_blocks requires ExtendedPlu records")
         with self._lock:
             if isinstance(self._backend, DriverBackend):
-                return self._backend.upload_catalog_blocks(entries)
-            return self._backend.upload_catalog(entries)
+                return self._backend.upload_catalog_blocks(entries, verify=verify)
+            return self._backend.upload_catalog(entries, verify=verify)
 
     def upload_catalog(
-        self, records: Iterable[BasicPlu | ExtendedPlu]
+        self, records: Iterable[BasicPlu | ExtendedPlu], *, verify: bool = True
     ) -> CatalogUploadResult:
         """Write and read back distinct PLUs, stopping at the first failed group."""
         entries = list(records)
         with self._lock:
-            return self._backend.upload_catalog(entries)
+            return self._backend.upload_catalog(entries, verify=verify)
 
     def read_message_line(self, message_number: int, line_number: int) -> MessageLine:
         """Read one message line by its 1-based message and line numbers."""
@@ -651,8 +651,10 @@ class ScaleClient:
         with self._lock:
             self._backend.write_message_line(line)
 
-    def upload_messages(self, lines: Iterable[MessageLine]) -> MessageUploadResult:
-        """Write distinct lines in blocks of up to eight and verify by reading."""
+    def upload_messages(
+        self, lines: Iterable[MessageLine], *, verify: bool = True
+    ) -> MessageUploadResult:
+        """Write distinct lines in blocks of up to eight; read them back by default."""
         entries = list(lines)
         with self._lock:
-            return self._backend.upload_messages(entries)
+            return self._backend.upload_messages(entries, verify=verify)
